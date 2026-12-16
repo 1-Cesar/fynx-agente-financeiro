@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<comprovantes lote="1">
+  <pagamento>
+    <protocolo>PAG-2026-000001</protocolo>
+    <dataPagamento>07-jan-2026</dataPagamento>
+    <valor moeda="BRL">R$ 1.234,56</valor>
+    <tipo>Transferência PIX</tipo>
+    <favorecido><nome>Alfa & Beta Sistemas Ltda</nome><cnpj>99.000.001/0001-00</cnpj></favorecido>
+    <contaDestino banco="001" agencia="1234" conta="55667-8"/>
+    <centroCusto>CC-TEC-01</centroCusto>
+    <descricao>Licenças</descricao>
+    <autenticacao>ABC</autenticacao>
+  </pagamento>
+  <Registro protocolo="PAG-2026-000002" data="10/02/26" vlr="2500,00" forma="boleto bancário"><Fav cnpj="99.000.002/0001-00">Gama Consultoria ME</Fav><CC>CC-MKT-01<CodBarras>12345678901234567890</CodBarras><Obs>x</Obs></Registro>
+  <Registro protocolo="PAG-2026-000002" data="10/02/26" vlr="2500,00" forma="Bol." via="2" emitido="15/02/2026"><Fav cnpj="99.000.002/0001-00">Gama Consultoria ME</Fav><CC>CC-MKT-01</CC><CodBarras>12345678901234567890</CodBarras><Obs>x</Obs></Registro>
+</comprovantes>

@@ -1,0 +1,13 @@
+# base do case: não pode ir para o repositório público
+data/*
+!data/README.md
+*.zip
+
+# segredos
+.env
+*.key
+
+# binários
+/agente
+/agente.exe
+*.exe
