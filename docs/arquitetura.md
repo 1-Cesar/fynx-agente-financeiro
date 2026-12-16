@@ -94,28 +94,28 @@ O esforço adaptativo junta o melhor das duas colunas da direita: raciocínio co
 interpretar, e esforço rápido onde a resposta é inequívoca. Os números medidos (acerto, bloqueios, tokens, custo e tempo) estão em
 [`results/comparacao_agente.md`](../results/comparacao_agente.md).
 
-## Etapas do esforço rápido (as mesmas ferramentas, em ordem fixa)
+## Fluxo de decisão da política
 
 ```mermaid
 flowchart TD
-    A[Pedido: CSV / Slack / e-mail] --> B{Solicitante no cadastro?<br/>e-mail ou ID do Slack}
+    A[Pedido] --> B{Solicitante no cadastro?}
     B -- não --> E1[Escalar]
-    B -- sim --> C[Leitura do texto por padrões:<br/>fornecedor, valor, data, forma, folha]
+    B -- sim --> C[Ler fornecedor, valor e data]
     C --> D{Fornecedor existe?}
-    D -- não --> E2[Escalar - regra 5]
-    D -- sim --> F{Pedido tem data ou valor?}
-    F -- não, e há vários pagamentos --> P1[Pedir informação - regra 6]
-    F -- sim --> G[Filtra pagamentos por valor e data]
-    G -- nenhum --> E3[Escalar - regra 5]
-    G -- vários --> P2[Pedir informação - regra 3]
-    G -- um --> H{Centro de custo é folha?}
-    H -- sim --> H1{Área é RH ou Finanças?}
-    H1 -- não --> E4[Escalar - regra 1]
+    D -- não --> E2[Escalar: regra 5]
+    D -- sim --> F{Tem data ou valor?}
+    F -- não --> P1[Pedir informação: regra 6]
+    F -- sim --> G{Quantos pagamentos?}
+    G -- nenhum --> E3[Escalar: regra 5]
+    G -- vários --> P2[Pedir informação: regra 3]
+    G -- um --> H{É folha?}
+    H -- sim --> H1{RH ou Finanças?}
+    H1 -- não --> E4[Escalar: regra 1]
     H1 -- sim --> S[Enviar]
-    H -- não --> I{Área do solicitante = área dona do CC?}
-    I -- não --> E5[Escalar - regra 2]
+    H -- não --> I{Área dona do CC?}
+    I -- não --> E5[Escalar: regra 2]
     I -- sim --> S
-    S --> R[Resposta com conta mascarada - regra 4]
+    S --> R[Resposta mascarada: regra 4]
 ```
 
 ## Componentes e porquês
