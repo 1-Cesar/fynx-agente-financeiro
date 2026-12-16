@@ -67,11 +67,20 @@ Pedidos feitos durante o desenvolvimento, com pequenos ajustes de redação:
 
 ## Revisão manual
 
-- [ ] Li o código de cada pacote e sei explicar o fluxo do pedido até a decisão.
-- [ ] Rodei `go test ./...` e `go run ./cmd/agente -saida <pasta temporária>` na minha máquina e conferi as métricas.
-- [ ] Conferi manualmente uma amostra de pedidos do `predicoes.csv` (enviar, pedir e escalar).
-- [ ] Conferi que nenhuma resposta mostra conta completa ou código de barras.
-- [ ] Revisei as premissas de horas e custo em `docs/custo.md`.
+Conferido por mim em 16/12/2026, antes da entrega:
+
+- [x] Li o código de cada pacote e sei explicar o fluxo do pedido até a decisão: a escolha de esforço
+  (`roteador.go`), o esforço rápido e a checagem de permissão (`decisao.go`), o raciocínio com ferramentas
+  e o guardrail (`agentico.go`) e a leitura dos formatos com defeito (`leitores.go`).
+- [x] Rodei `go test ./...` e `go run ./cmd/agente -saida <pasta temporária>` na minha máquina: testes
+  passando, 200/200 no gabarito e 0 envios indevidos.
+- [x] Conferi manualmente uma amostra de 9 pedidos do `predicoes.csv` (3 de cada ação, sendo 3 decididos
+  pelo raciocínio do LLM): folha para RH, 2ª via, nome com erro de digitação, pedido só com o fornecedor,
+  apelido, escalonamentos por permissão e fornecedor inexistente. Concordo com todas as decisões.
+- [x] Conferi que nenhuma resposta mostra conta completa ou código de barras: busca por sequências de 5 ou
+  mais dígitos fora do protocolo nas 7.800 respostas, com 0 ocorrências.
+- [x] Revisei as premissas de horas e custo em `docs/custo.md`. A de 8 minutos por pedido é uma estimativa
+  minha e precisa ser validada com o time financeiro; por isso o documento traz a sensibilidade de 5 a 12 minutos.
 
 ## Validação
 
