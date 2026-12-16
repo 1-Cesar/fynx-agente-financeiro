@@ -96,26 +96,17 @@ interpretar, e esforço rápido onde a resposta é inequívoca. Os números medi
 
 ## Fluxo de decisão da política
 
-```mermaid
-flowchart TD
-    A[Pedido] --> B{Solicitante no cadastro?}
-    B -- não --> E1[Escalar]
-    B -- sim --> C[Ler fornecedor, valor e data]
-    C --> D{Fornecedor existe?}
-    D -- não --> E2[Escalar: regra 5]
-    D -- sim --> F{Tem data ou valor?}
-    F -- não --> P1[Pedir informação: regra 6]
-    F -- sim --> G{Quantos pagamentos?}
-    G -- nenhum --> E3[Escalar: regra 5]
-    G -- vários --> P2[Pedir informação: regra 3]
-    G -- um --> H{É folha?}
-    H -- sim --> H1{RH ou Finanças?}
-    H1 -- não --> E4[Escalar: regra 1]
-    H1 -- sim --> S[Enviar]
-    H -- não --> I{Área dona do CC?}
-    I -- não --> E5[Escalar: regra 2]
-    I -- sim --> S
-    S --> R[Resposta mascarada: regra 4]
+```
+Pedido
+ 1. Solicitante está no cadastro?     não → Escalar
+ 2. Fornecedor existe no cadastro?    não → Escalar (regra 5)
+ 3. O pedido traz data ou valor?      não, e há vários pagamentos → Pedir informação (regra 6)
+ 4. Quantos pagamentos batem?         nenhum → Escalar (regra 5)
+                                      vários → Pedir informação (regra 3)
+                                      um     → segue
+ 5. É folha de pagamento?             sim, e a área não é RH/Finanças → Escalar (regra 1)
+ 6. A área é dona do centro de custo? não → Escalar (regra 2)
+                                      sim → Enviar, com conta mascarada (regra 4)
 ```
 
 ## Componentes e porquês
