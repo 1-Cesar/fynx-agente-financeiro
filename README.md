@@ -7,6 +7,17 @@ O **Fynx** atende os pedidos de comprovante que as áreas internas mandam ao tim
 (CSV, Slack e e-mail, em texto livre). Para cada pedido ele decide **enviar**, **pedir informação**
 ou **escalar para humano**, respeitando as 6 regras da política de atendimento.
 
+## Resumo para o negócio
+
+- **O problema:** 8.000 pedidos de comprovante por mês, chegando por planilha, Slack e e-mail, respondidos à mão.
+  Enviar um comprovante a quem não tem permissão é o erro mais grave.
+- **O resultado:** o Fynx decide cada pedido (enviar, pedir informação ou escalar) e acertou **200/200** no
+  gabarito, com **0 envios indevidos**.
+- **O impacto:** cerca de **800 horas por mês** poupadas (premissa de 8 minutos por pedido, a validar com o time
+  financeiro; ver [`docs/custo.md`](docs/custo.md)), com custo de **US$ 0,86 por mês** em IA.
+- **O papel humano:** 25% dos pedidos continuam com uma pessoa (sem permissão ou sem comprovante), já com o
+  motivo levantado pelo agente.
+
 ## Como o agente trabalha: esforço adaptativo
 
 Para cada pedido, o Fynx avalia o caso e **escolhe quanto esforço gastar**:
