@@ -70,14 +70,15 @@ de raciocínio é o LLM decidindo quais ferramentas chamar e em que ordem.
 
 ### Comparação das arquiteturas avaliadas
 
-| Critério | LLM no centro, sem guardrail | **Raciocínio com guardrail** | **Só esforço rápido** |
-|---|---|---|---|
-| Textos novos e bagunçados | ✅ | ✅ | ⚠️ só formatos conhecidos |
-| Erro grave (enviar sem permissão) | ❌ possível | ✅ impossível (guardrail) | ✅ impossível |
-| Mesma entrada, mesma decisão | ❌ | ⚠️ a segurança é fixa; o resto pode variar | ✅ |
-| Auditoria | ⚠️ | ✅ rastro de ferramentas + guardrail | ✅ regra aplicada |
-| Custo e velocidade | ⚠️ ❌ | ⚠️ ❌ várias chamadas por pedido | ✅ zero, segundos |
-| Mudar a política | ✅ prompt | ⚠️ interpretação no prompt, permissão no código | ⚠️ código |
+| Critério | LLM no centro, sem guardrail | Raciocínio com guardrail em tudo | Só esforço rápido | **Esforço adaptativo (Fynx)** |
+|---|---|---|---|---|
+| Textos novos e bagunçados | ✅ | ✅ | ⚠️ só formatos conhecidos | ✅ **o LLM entra nos casos difíceis** |
+| Erro grave (enviar sem permissão) | ❌ possível | ✅ impossível (guardrail) | ✅ impossível | ✅ **impossível: guardrail em todos os pedidos** |
+| Mesma entrada, mesma decisão | ❌ | ⚠️ a segurança é fixa; o resto pode variar | ✅ | ✅ **nos 90% inequívocos; nos difíceis, 100% das ações iguais na medição** |
+| Auditoria | ⚠️ | ✅ rastro de ferramentas + guardrail | ✅ regra aplicada | ✅ **esforço, motivo e rastro de cada pedido** |
+| Custo e velocidade | ⚠️ ❌ | ❌ ~US$ 9 e ~2,5 h para 8.000 pedidos | ✅ zero, segundos | ✅ **US$ 0,86 e 90% dos pedidos em milissegundos** |
+| Mudar a política | ✅ prompt | ⚠️ interpretação no prompt, permissão no código | ⚠️ código | ⚠️ interpretação no prompt, permissão no código |
+| Acerto no gabarito (200 pedidos) | não medido | 200/200 | 200/200 | **200/200, 0 envios indevidos** |
 
 **Raciocínio forçado nos 200 pedidos do gabarito (`-agente-amostra 200`, Claude Haiku 5.5):** o raciocínio
 e o esforço rápido acertaram **200/200**, ambos com **0 envios indevidos**. Na primeira medição, o raciocínio tinha 197/200: os 3 erros, do lado seguro,
