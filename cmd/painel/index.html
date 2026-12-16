@@ -1,0 +1,809 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fynx: atendimento de pedidos de comprovante</title>
+<link rel="icon" href="/logo.png">
+<style>
+  :root {
+    --fundo: #F5F5F7;
+    --cartao: #FFFFFF;
+    --cartao-2: #F5F5F7;
+    --tinta: #1D1D1F;
+    --texto: #424245;
+    --suave: #6E6E73;
+    --divisor: rgba(0, 0, 0, .08);
+    --azul: #0071E3;
+    --azul-escuro: #0062C4;
+    --azul-claro: #E8F1FC;
+    --verde: #1E7B34;   --verde-claro: #E7F6EB;   --verde-vivo: #34C759;
+    --laranja: #A85200; --laranja-claro: #FFF2E0; --laranja-vivo: #FF9F0A;
+    --vermelho: #C8102E; --vermelho-claro: #FDECEE; --vermelho-vivo: #FF3B30;
+    --raio: 22px;
+    --sombra: 0 1px 2px rgba(0, 0, 0, .04), 0 10px 30px rgba(0, 0, 0, .05);
+    --fonte: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif;
+    --fonte-titulo: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif;
+    --mono: "SF Mono", "Cascadia Mono", Consolas, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--fundo); color: var(--texto); font: 15px/1.47 var(--fonte); -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { font-family: var(--fonte-titulo); color: var(--tinta); margin: 0; font-weight: 600; letter-spacing: -0.015em; }
+  button, select, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid rgba(0, 113, 227, .45); outline-offset: 2px; border-radius: 10px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .oculto { display: none !important; }
+
+  /* barra superior translúcida */
+  .barra { position: sticky; top: 0; z-index: 20; background: rgba(251, 251, 253, .78);
+    backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: 1px solid var(--divisor); }
+  .barra-in { max-width: 1400px; margin: 0 auto; padding: 12px 32px; display: flex; align-items: center; gap: 24px; }
+  .logo { display: flex; align-items: center; gap: 10px; }
+  .logo img { width: 34px; height: 34px; display: block; }
+  .logo b { font-family: var(--fonte-titulo); font-size: 21px; color: var(--tinta); letter-spacing: -0.02em; }
+  .logo span { color: var(--suave); font-size: 14px; }
+  .controles { margin-left: auto; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+  .status { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--texto); }
+  .status i { width: 8px; height: 8px; border-radius: 50%; background: #AEAEB2; }
+  .status.ligado i { background: var(--verde-vivo); box-shadow: 0 0 0 4px rgba(52, 199, 89, .18); }
+  .grupo-limite { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--suave); }
+
+  /* controle segmentado */
+  .segmentado { display: inline-flex; background: rgba(118, 118, 128, .12); border-radius: 10px; padding: 2px; gap: 2px; }
+  .segmentado button { border: 0; background: transparent; padding: 5px 14px; border-radius: 8px; font-size: 13px; color: var(--tinta); cursor: pointer; transition: background-color .2s, box-shadow .2s; }
+  .segmentado button[aria-checked="true"] { background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .12), 0 0 0 .5px rgba(0, 0, 0, .04); font-weight: 600; }
+  .segmentado.desligado { opacity: .5; }
+  .segmentado.desligado button { cursor: default; }
+
+  main { max-width: 1400px; margin: 0 auto; padding: 32px 32px 64px; }
+
+  /* tela inicial */
+  .hero { text-align: center; padding: 7vh 0 0; }
+  .logo-hero { display: block; margin: 0 auto 20px; width: 120px; height: 120px; }
+  .hero h1 { font-size: 56px; line-height: 1.07; letter-spacing: -0.028em; font-weight: 700; }
+  .hero .lead { font-size: 21px; line-height: 1.38; color: var(--suave); max-width: 720px; margin: 18px auto 0; }
+  .soltar { margin: 44px auto 0; max-width: 760px; background: var(--cartao); border-radius: 28px; box-shadow: var(--sombra);
+    padding: 52px 40px 44px; transition: box-shadow .25s, transform .25s; position: relative; }
+  .soltar::after { content: ""; position: absolute; inset: 14px; border-radius: 18px; border: 1.5px dashed rgba(0, 0, 0, .14); pointer-events: none; transition: border-color .25s; }
+  .soltar.sobre { box-shadow: 0 0 0 4px rgba(0, 113, 227, .25), var(--sombra); transform: scale(1.01); }
+  .soltar.sobre::after { border-color: var(--azul); }
+  .soltar svg { width: 64px; height: 64px; }
+  .soltar h2 { font-size: 24px; margin-top: 14px; }
+  .soltar p { margin: 6px 0 0; color: var(--suave); }
+  .botoes { margin-top: 26px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; position: relative; z-index: 1; }
+  .pilula { border: 0; border-radius: 980px; padding: 11px 22px; font-size: 15px; cursor: pointer; background: rgba(0, 0, 0, .06); color: var(--tinta); transition: background-color .2s; text-decoration: none; display: inline-block; }
+  .pilula:hover { background: rgba(0, 0, 0, .1); }
+  .pilula.azul { background: var(--azul); color: #fff; }
+  .pilula.azul:hover { background: var(--azul-escuro); }
+  .link { border: 0; background: none; color: var(--azul); cursor: pointer; padding: 11px 6px; font-size: 15px; }
+  .link:hover { text-decoration: underline; }
+  .nota { margin-top: 22px; font-size: 13px; color: var(--suave); }
+  .erro { margin: 18px auto 0; max-width: 760px; background: var(--vermelho-claro); color: var(--vermelho); border-radius: 14px; padding: 12px 16px; text-align: left; }
+
+  /* cabeçalho do painel */
+  .cab-painel { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+  .cab-painel h1 { font-size: 40px; letter-spacing: -0.025em; font-weight: 700; }
+  .cab-painel p { margin: 6px 0 0; color: var(--suave); font-size: 15px; }
+
+  /* etapas */
+  .etapas { list-style: none; margin: 28px 0 0; padding: 22px 28px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px;
+    background: var(--cartao); border-radius: var(--raio); box-shadow: var(--sombra); }
+  .etapa { position: relative; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+  .etapa:not(:last-child)::after { content: ""; position: absolute; top: 15px; left: 42px; right: -6px; height: 2px; background: #E5E5EA; border-radius: 1px; transition: background-color .4s; }
+  .etapa.feita:not(:last-child)::after { background: var(--azul); }
+  .bola { flex: none; position: relative; z-index: 1; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+    background: #fff; border: 2px solid #D1D1D6; color: var(--suave); font: 600 14px/1 var(--fonte-titulo); }
+  .bola svg { width: 16px; height: 16px; display: none; }
+  .etapa.ativa .bola { border-color: var(--azul); color: var(--azul); animation: pulso 1.6s ease-out infinite; }
+  .etapa.feita .bola { background: var(--azul); border-color: var(--azul); color: #fff; }
+  .etapa.feita .bola span { display: none; }
+  .etapa.feita .bola svg { display: block; }
+  @keyframes pulso { 0% { box-shadow: 0 0 0 0 rgba(0, 113, 227, .35); } 100% { box-shadow: 0 0 0 12px rgba(0, 113, 227, 0); } }
+  .etapa > div { min-width: 0; }
+  .etapa h3 { font-size: 16px; line-height: 1.3; }
+  .etapa p { margin: 3px 0 0; font-size: 13px; line-height: 1.4; color: var(--suave); }
+  .etapa.ativa h3 { color: var(--azul); }
+
+  /* resultado */
+  .resultado { margin-top: 20px; background: var(--cartao); border-radius: var(--raio); box-shadow: var(--sombra); padding: 26px 32px;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) auto; align-items: center; gap: 8px; animation: entra .5s both; }
+  .resultado .item { padding: 0 20px; border-left: 1px solid var(--divisor); }
+  .resultado .item:first-child { border-left: 0; padding-left: 0; }
+  .resultado b { display: block; font: 600 38px/1.1 var(--fonte-titulo); color: var(--tinta); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .resultado .item.bom b { color: var(--verde); }
+  .resultado span { display: block; margin-top: 4px; font-size: 13px; color: var(--suave); }
+  @keyframes entra { from { opacity: 0; transform: translateY(8px); } }
+
+  /* grade principal */
+  .grade { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(380px, 1fr); gap: 20px; margin-top: 20px; align-items: start; }
+  .coluna { display: flex; flex-direction: column; gap: 20px; }
+  .bloco { background: var(--cartao); border-radius: var(--raio); box-shadow: var(--sombra); padding: 26px 28px; }
+  .bloco > h2 { font-size: 22px; }
+  .bloco > .sub { margin: 4px 0 0; font-size: 14px; color: var(--suave); }
+
+  .bandejas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 20px; }
+  .bandeja { background: var(--cartao-2); border-radius: 18px; padding: 18px 20px 20px; }
+  .bandeja .rotulo { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+  .bandeja .rotulo i { width: 10px; height: 10px; border-radius: 50%; }
+  .bandeja.enviar .rotulo { color: var(--verde); }    .bandeja.enviar .rotulo i { background: var(--verde-vivo); }
+  .bandeja.pedir .rotulo { color: var(--laranja); }   .bandeja.pedir .rotulo i { background: var(--laranja-vivo); }
+  .bandeja.escalar .rotulo { color: var(--vermelho); } .bandeja.escalar .rotulo i { background: var(--vermelho-vivo); }
+  .bandeja .qtd { font: 600 60px/1.05 var(--fonte-titulo); letter-spacing: -0.03em; color: var(--tinta); margin-top: 10px; font-variant-numeric: tabular-nums; }
+  .bandeja p { margin: 6px 0 0; font-size: 13px; color: var(--suave); }
+  .distribuicao { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: #E5E5EA; margin-top: 18px; gap: 2px; }
+  .distribuicao span { transition: flex-grow .8s cubic-bezier(.2, .8, .2, 1); }
+  .distribuicao .d-enviar { background: var(--verde-vivo); }
+  .distribuicao .d-pedir { background: var(--laranja-vivo); }
+  .distribuicao .d-escalar { background: var(--vermelho-vivo); }
+
+  .esforco { margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--divisor); }
+  .esforco h3 { font-size: 17px; }
+  .barra-esforco { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: #E5E5EA; margin-top: 14px; gap: 2px; }
+  .barra-esforco .claro { background: #AEAEB2; }
+  .barra-esforco .dificil { background: var(--azul); }
+  .legenda { display: flex; gap: 28px; flex-wrap: wrap; margin-top: 12px; font-size: 14px; }
+  .legenda b { font: 600 22px/1.1 var(--fonte-titulo); color: var(--tinta); margin-right: 6px; letter-spacing: -0.02em; }
+  .etiquetas { margin: 14px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
+  .etiquetas li { background: var(--azul-claro); color: var(--azul-escuro); border-radius: 980px; padding: 4px 12px; font-size: 13px; }
+
+  .dados { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 20px; }
+  .dado b { display: block; font: 600 30px/1.1 var(--fonte-titulo); color: var(--tinta); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .dado span { font-size: 13px; color: var(--suave); }
+  .defeitos { margin: 20px 0 0; padding: 0; list-style: none; columns: 2; column-gap: 28px; font-size: 14px; }
+  .defeitos li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--divisor); break-inside: avoid; }
+  .defeitos li b { font-weight: 600; color: var(--tinta); font-variant-numeric: tabular-nums; }
+
+  /* raciocínio ao vivo */
+  .ao-vivo { position: sticky; top: 76px; display: flex; flex-direction: column; max-height: calc(100vh - 96px); }
+  .progresso { margin-top: 14px; font-size: 13px; color: var(--suave); }
+  .progresso .trilho { height: 6px; border-radius: 3px; background: #E5E5EA; overflow: hidden; margin-top: 8px; }
+  .progresso .trilho i { display: block; height: 100%; width: 0; background: var(--azul); border-radius: 3px; transition: width .4s cubic-bezier(.2, .8, .2, 1); }
+  .feed { margin-top: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 2px; }
+  .cartao { background: var(--cartao-2); border-radius: 18px; padding: 16px 18px; cursor: pointer; transition: background-color .2s; animation: entra .45s both; }
+  .cartao:hover { background: #EDEDF0; }
+  .cartao header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .cartao header b { font-family: var(--fonte-titulo); color: var(--tinta); font-size: 15px; }
+  .cartao header small { color: var(--suave); font-size: 12px; text-align: right; }
+  .cartao .pedido { margin: 8px 0 0; color: var(--tinta); font-size: 14px; }
+  .trilha { list-style: none; margin: 12px 0 0; padding: 0 0 0 4px; }
+  .trilha li { position: relative; padding: 0 0 8px 20px; font: 12.5px/1.5 var(--mono); color: var(--texto); word-break: break-word; animation: entra .35s both; }
+  .trilha li::before { content: ""; position: absolute; left: 0; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: #fff; border: 2px solid var(--azul); }
+  .trilha li:not(:last-child)::after { content: ""; position: absolute; left: 5px; top: 18px; bottom: -2px; width: 2px; background: rgba(0, 113, 227, .2); }
+  .decisao { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13.5px; margin-top: 4px; animation: entra .35s both; }
+  .chip { display: inline-flex; align-items: center; border-radius: 980px; padding: 3px 11px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  .chip.enviar { background: var(--verde-claro); color: var(--verde); }
+  .chip.pedir_informacao { background: var(--laranja-claro); color: var(--laranja); }
+  .chip.escalar { background: var(--vermelho-claro); color: var(--vermelho); }
+  .guardrail { margin: 8px 0 0; font-size: 13px; color: var(--vermelho); }
+  .guardrail.forma { color: var(--suave); }
+  .vazio { color: var(--suave); font-size: 14px; margin: 18px 0 4px; }
+
+  /* tabela de pedidos */
+  .pedidos { margin-top: 20px; }
+  .filtros { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 18px; }
+  .busca { flex: 1 1 300px; position: relative; }
+  .busca svg { position: absolute; left: 12px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: var(--suave); }
+  .busca input { width: 100%; border: 0; background: rgba(118, 118, 128, .12); border-radius: 10px; padding: 9px 12px 9px 36px; font-size: 14px; }
+  .filtros select { appearance: none; -webkit-appearance: none; border: 0; background: rgba(118, 118, 128, .12) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236E6E73' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 12px center;
+    border-radius: 10px; padding: 9px 32px 9px 12px; font-size: 14px; cursor: pointer; }
+  .filtros .conta { font-size: 13px; color: var(--suave); margin-left: auto; }
+  table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 14px; }
+  th { text-align: left; font-weight: 600; font-size: 12.5px; color: var(--suave); padding: 8px 12px; border-bottom: 1px solid var(--divisor); }
+  td { padding: 12px; border-bottom: 1px solid var(--divisor); vertical-align: top; }
+  tbody tr { cursor: pointer; transition: background-color .15s; }
+  tbody tr:hover, tbody tr:focus-visible { background: var(--cartao-2); }
+  td:first-child { font-weight: 600; color: var(--tinta); white-space: nowrap; }
+  td small { color: var(--suave); }
+  td.texto { color: var(--tinta); max-width: 560px; }
+  td.texto div { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  td.esf { color: var(--suave); font-size: 13px; }
+
+  /* folha de detalhe */
+  .veu { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, .22); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    opacity: 0; pointer-events: none; transition: opacity .25s; }
+  .veu.aberto { opacity: 1; pointer-events: auto; }
+  .folha { position: fixed; top: 12px; right: 12px; bottom: 12px; width: min(620px, calc(100vw - 24px)); background: var(--cartao); border-radius: 26px;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .22); padding: 30px 32px 40px; overflow-y: auto; transform: translateX(calc(100% + 24px));
+    transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
+  .veu.aberto .folha { transform: none; }
+  .folha .fechar { position: absolute; top: 18px; right: 18px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(118, 118, 128, .12); cursor: pointer; display: grid; place-items: center; }
+  .folha .fechar svg { width: 12px; height: 12px; }
+  .folha h2 { font-size: 30px; letter-spacing: -0.02em; }
+  .folha .origem-det { margin: 4px 0 0; color: var(--suave); }
+  .folha .citacao { margin: 18px 0 0; padding: 14px 16px; background: var(--cartao-2); border-radius: 14px; color: var(--tinta); }
+  .folha h3 { font-size: 17px; margin-top: 26px; }
+  .lista { margin: 10px 0 0; background: var(--cartao-2); border-radius: 14px; padding: 4px 16px; }
+  .lista div { display: grid; grid-template-columns: 150px 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--divisor); font-size: 14px; }
+  .lista div:last-child { border-bottom: 0; }
+  .lista dt { color: var(--suave); }
+  .lista dd { margin: 0; color: var(--tinta); }
+  .saida { font: 11.5px/1.5 var(--mono); color: var(--suave); margin: 2px 0 4px; }
+  .mensagem { margin-top: 10px; background: var(--azul); color: #fff; border-radius: 20px 20px 6px 20px; padding: 12px 16px; white-space: pre-wrap; max-width: 92%; margin-left: auto; }
+  .recibo { margin-top: 12px; border-radius: 20px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.08); background: #fff; }
+  .recibo .topo-recibo { background: linear-gradient(135deg, #6E0AD6, #4B079A); color: #fff; padding: 18px 20px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .recibo .topo-recibo small { display: block; opacity: .8; font-size: 12px; }
+  .recibo .topo-recibo b { display: block; font: 600 28px/1.15 var(--fonte-titulo); letter-spacing: -0.02em; margin-top: 4px; }
+  .recibo .selo { background: rgba(255,255,255,.18); border-radius: 980px; padding: 4px 10px; font-size: 12px; white-space: nowrap; }
+  .recibo dl { margin: 0; padding: 6px 20px 10px; }
+  .recibo dl div { display: grid; grid-template-columns: 140px 1fr; gap: 12px; padding: 9px 0; border-bottom: 1px dashed var(--divisor); font-size: 14px; }
+  .recibo dl div:last-child { border-bottom: 0; }
+  .recibo dt { color: var(--suave); }
+  .recibo dd { margin: 0; color: var(--tinta); }
+  .recibo .rodape-recibo { padding: 10px 20px 14px; font-size: 12px; color: var(--suave); background: var(--cartao-2); }
+  .explica { margin: 6px 0 0; font-size: 13.5px; color: var(--suave); }
+
+  @media (max-width: 1100px) {
+    .grade { grid-template-columns: 1fr; }
+    .ao-vivo { position: static; max-height: none; }
+    .etapas { grid-template-columns: 1fr 1fr; }
+    .etapa::after { display: none; }
+    .resultado { grid-template-columns: 1fr 1fr; gap: 18px; }
+    .resultado .item { border-left: 0; padding-left: 0; }
+    .dados { grid-template-columns: 1fr 1fr; }
+    .logo-hero { display: block; margin: 0 auto 20px; width: 120px; height: 120px; }
+  .hero h1 { font-size: 40px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<header class="barra">
+  <div class="barra-in">
+    <div class="logo">
+      <img src="/logo.png" alt="" width="34" height="34">
+      <b>Fynx</b><span>Atendimento de pedidos de comprovante</span>
+    </div>
+    <div class="controles">
+      <span class="status" id="statusLLM"><i></i><span>Verificando o LLM…</span></span>
+      <div class="grupo-limite"><span id="rotuloLimite">Raciocínio do LLM</span>
+        <div class="segmentado" id="limite" role="radiogroup" aria-labelledby="rotuloLimite">
+          <button type="button" role="radio" data-v="12" aria-checked="true">12 difíceis</button>
+          <button type="button" role="radio" data-v="40" aria-checked="false">40</button>
+          <button type="button" role="radio" data-v="todos" aria-checked="false">Todos</button>
+          <button type="button" role="radio" data-v="0" aria-checked="false">Nenhum</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section id="telaInicial" class="hero">
+    <img class="logo-hero" src="/logo.png" alt="Fynx" width="120" height="120">
+    <h1>Pedidos de comprovante,<br>resolvidos por um agente.</h1>
+    <p class="lead">Arraste a base do case. O Fynx lê os comprovantes, decide cada pedido e mostra o raciocínio nos casos difíceis.</p>
+    <div class="soltar" id="soltar">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="14" width="52" height="40" rx="9" fill="#E8F1FC"/><path d="M6 23c0-5 4-9 9-9h11l5 5h18c5 0 9 4 9 9" fill="#CFE2FA"/><path d="M32 46V29m0 0l-7 7m7-7l7 7" fill="none" stroke="#0071E3" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <h2>Solte aqui a pasta base_candidato ou o .zip</h2>
+      <p>Comprovantes em XML, TXT e Excel, e pedidos por planilha, Slack e e-mail.</p>
+      <div class="botoes">
+        <button class="pilula azul" id="btnZip">Escolher o .zip</button>
+        <button class="pilula" id="btnPasta">Escolher a pasta</button>
+        <button class="link oculto" id="btnLocal">Usar a base de data/base_candidato</button>
+      </div>
+      <input type="file" id="inZip" accept=".zip" class="oculto">
+      <input type="file" id="inPasta" webkitdirectory multiple class="oculto">
+    </div>
+    <p class="nota" id="avisoEnvio">Os arquivos ficam só neste computador. A chave de API, se houver, nunca chega ao navegador.</p>
+    <div class="erro oculto" id="erroInicial"></div>
+  </section>
+
+  <section id="telaPainel" class="oculto">
+    <div class="cab-painel">
+      <div><h1 id="tituloPainel">Atendendo os pedidos</h1><p id="origem"></p></div>
+      <button class="pilula" id="btnNova">Atender outra base</button>
+    </div>
+
+    <ol class="etapas" id="etapas">
+      <li class="etapa" data-n="1"><span class="bola"><span>1</span><svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><h3>Leitura</h3><p>Comprovantes, cadastro e pedidos</p></div></li>
+      <li class="etapa" data-n="2"><span class="bola"><span>2</span><svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><h3>Triagem</h3><p>O agente avalia cada pedido</p></div></li>
+      <li class="etapa" data-n="3"><span class="bola"><span>3</span><svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><h3>Esforço rápido</h3><p>Casos inequívocos, sem LLM</p></div></li>
+      <li class="etapa" data-n="4"><span class="bola"><span>4</span><svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><h3>Raciocínio</h3><p>O LLM conduz as ferramentas</p></div></li>
+      <li class="etapa" data-n="5"><span class="bola"><span>5</span><svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><h3>Conferência</h3><p>Comparação com o gabarito</p></div></li>
+    </ol>
+
+    <div class="resultado oculto" id="resultado"></div>
+
+    <div class="grade">
+      <div class="coluna">
+        <section class="bloco">
+          <h2>Decisões</h2>
+          <p class="sub">Cada pedido termina em uma das três ações da política.</p>
+          <div class="bandejas">
+            <div class="bandeja enviar"><div class="rotulo"><i></i>Enviar</div><div class="qtd" id="qEnviar">0</div><p>Comprovante certo, para quem tem permissão</p></div>
+            <div class="bandeja pedir"><div class="rotulo"><i></i>Pedir informação</div><div class="qtd" id="qPedir">0</div><p>Mais de um pagamento possível ou pedido vago</p></div>
+            <div class="bandeja escalar"><div class="rotulo"><i></i>Escalar</div><div class="qtd" id="qEscalar">0</div><p>Sem permissão ou sem comprovante: vai para uma pessoa</p></div>
+          </div>
+          <div class="distribuicao" aria-hidden="true"><span class="d-enviar" id="dEnviar" style="flex-grow:0"></span><span class="d-pedir" id="dPedir" style="flex-grow:0"></span><span class="d-escalar" id="dEscalar" style="flex-grow:0"></span></div>
+          <div class="esforco oculto" id="triagem">
+            <h3>Esforço escolhido pelo agente</h3>
+            <div class="barra-esforco" aria-hidden="true"><span class="claro" id="barraClaro"></span><span class="dificil" id="barraDificil"></span></div>
+            <div class="legenda">
+              <span><b id="nClaros">0</b>inequívocos: esforço rápido, sem LLM</span>
+              <span><b id="nDificeis">0</b>difíceis: pedem raciocínio</span>
+            </div>
+            <ul class="etiquetas" id="motivos"></ul>
+          </div>
+        </section>
+
+        <section class="bloco oculto" id="blocoDados">
+          <h2>Dados de entrada</h2>
+          <p class="sub">O que o Fynx encontrou nos arquivos, com os defeitos já tratados.</p>
+          <div class="dados" id="dados"></div>
+          <ul class="defeitos" id="defeitos"></ul>
+        </section>
+      </div>
+
+      <section class="bloco ao-vivo">
+        <h2>Raciocínio do agente</h2>
+        <p class="sub">Nos casos difíceis, o LLM decide quais ferramentas chamar. O guardrail confere a permissão antes de qualquer envio.</p>
+        <div class="progresso oculto" id="progresso"><span id="txtProgresso"></span><div class="trilho"><i id="barraProgresso"></i></div></div>
+        <div class="feed" id="feed"><p class="vazio" id="feedVazio">Os rastros aparecem aqui assim que o agente começar.</p></div>
+      </section>
+    </div>
+
+    <section class="bloco pedidos oculto" id="blocoPedidos">
+      <h2>Pedidos atendidos</h2>
+      <p class="sub">Clique num pedido para ver como o agente chegou à decisão.</p>
+      <div class="filtros">
+        <label class="busca"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <input type="search" id="busca" placeholder="Buscar por pedido, solicitante, fornecedor ou texto" aria-label="Buscar pedidos"></label>
+        <select id="fAcao" aria-label="Filtrar por ação">
+          <option value="">Todas as ações</option>
+          <option value="enviar">Enviar</option>
+          <option value="pedir_informacao">Pedir informação</option>
+          <option value="escalar">Escalar</option>
+        </select>
+        <select id="fEsforco" aria-label="Filtrar por esforço">
+          <option value="">Todos os esforços</option>
+          <option value="raciocinio">Raciocínio do LLM</option>
+          <option value="rapido">Esforço rápido</option>
+          <option value="outros">Difíceis atendidos sem LLM</option>
+        </select>
+        <span class="conta" id="contaPedidos"></span>
+      </div>
+      <table>
+        <thead><tr><th>Pedido</th><th>Canal</th><th>Solicitante</th><th>Texto do pedido</th><th>Decisão</th><th>Esforço</th></tr></thead>
+        <tbody id="corpoPedidos"></tbody>
+      </table>
+    </section>
+  </section>
+</main>
+
+<div class="veu" id="veu">
+  <aside class="folha" id="folha" role="dialog" aria-modal="true" aria-labelledby="detTitulo">
+    <button class="fechar" id="btnFechar" aria-label="Fechar"><svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8" stroke="#3A3A3C" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+    <div id="detConteudo"></div>
+  </aside>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => Number(n || 0).toLocaleString('pt-BR');
+const usd = (v) => { v = Number(v || 0); return 'US$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: v > 0 && v < 0.01 ? 4 : 2 }); };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ACOES = { enviar: 'Enviar', pedir_informacao: 'Pedir informação', escalar: 'Escalar' };
+const ESFORCOS = {
+  rapido: 'Esforço rápido',
+  raciocinio: 'Raciocínio do LLM',
+  rapido_sem_llm: 'Esforço rápido (sem chave de API)',
+  rapido_fallback: 'Esforço rápido (a API falhou)',
+  rapido_fora_do_limite: 'Esforço rápido (fora do limite desta execução)',
+  rapido_llm_desligado: 'Esforço rápido (LLM desligado nesta execução)',
+};
+const CANAIS = { csv: 'Planilha', slack: 'Slack', email: 'E-mail' };
+const REGRAS = {
+  '1': 'Regra 1: folha de pagamento só para RH e Finanças',
+  '2': 'Regra 2: só a área dona do centro de custo recebe',
+  '3': 'Regra 3: mais de um pagamento possível, perguntar',
+  '4': 'Regra 4: dados bancários mascarados na resposta',
+  '5': 'Regra 5: sem comprovante correspondente, escalar',
+  '6': 'Regra 6: informação insuficiente, perguntar',
+  seguranca: 'Solicitante fora do cadastro: sem como verificar permissão',
+};
+const COMO = { nome_exato: 'nome exato', nome_aproximado: 'nome com erro de digitação', nome_parcial: 'apelido ou nome parcial', folha: 'folha de pagamento' };
+
+let estado = { llm: false };
+let fonte = null;
+let contagem = { enviar: 0, pedir_informacao: 0, escalar: 0 };
+let linhas = [];
+let limiteEscolhido = '12';
+
+// ---------- controle segmentado ----------
+const seg = $('limite');
+function escolherLimite(v) {
+  limiteEscolhido = v;
+  seg.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === v)));
+}
+function travarLimite(travar) {
+  seg.classList.toggle('desligado', travar);
+  seg.querySelectorAll('button').forEach((b) => { b.disabled = travar; });
+}
+seg.querySelectorAll('button').forEach((b) => { b.onclick = () => escolherLimite(b.dataset.v); });
+
+// ---------- início ----------
+async function carregarEstado() {
+  const r = await fetch('/api/estado');
+  estado = await r.json();
+  const st = $('statusLLM');
+  if (estado.llm) {
+    st.classList.add('ligado');
+    st.querySelector('span').textContent = 'Raciocínio disponível: ' + estado.modelo;
+  } else {
+    st.querySelector('span').textContent = 'Sem chave de API: os difíceis usam o esforço rápido';
+    escolherLimite('0');
+    travarLimite(true);
+  }
+  if (estado.baseLocal) $('btnLocal').classList.remove('oculto');
+}
+
+function mostrarErroInicial(msg) {
+  const e = $('erroInicial');
+  e.textContent = msg;
+  e.classList.remove('oculto');
+}
+
+// ---------- arrastar e enviar ----------
+const zona = $('soltar');
+['dragenter', 'dragover'].forEach((ev) => zona.addEventListener(ev, (e) => { e.preventDefault(); zona.classList.add('sobre'); }));
+['dragleave', 'drop'].forEach((ev) => zona.addEventListener(ev, (e) => { e.preventDefault(); zona.classList.remove('sobre'); }));
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => e.preventDefault());
+
+zona.addEventListener('drop', async (e) => {
+  const itens = [...e.dataTransfer.items].map((i) => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (itens.length === 0) {
+    enviarArquivos([...e.dataTransfer.files].map((f) => ({ file: f, path: f.name })));
+    return;
+  }
+  $('avisoEnvio').textContent = 'Lendo os arquivos arrastados…';
+  const lista = [];
+  for (const it of itens) await lerEntrada(it, '', lista);
+  enviarArquivos(lista);
+});
+
+async function lerEntrada(entrada, prefixo, saida) {
+  if (entrada.isFile) {
+    const f = await new Promise((ok, falha) => entrada.file(ok, falha));
+    saida.push({ file: f, path: prefixo + entrada.name });
+  } else if (entrada.isDirectory) {
+    const leitor = entrada.createReader();
+    let lote;
+    do {
+      lote = await new Promise((ok, falha) => leitor.readEntries(ok, falha));
+      for (const e of lote) await lerEntrada(e, prefixo + entrada.name + '/', saida);
+    } while (lote.length > 0);
+  }
+}
+
+$('btnZip').onclick = () => $('inZip').click();
+$('btnPasta').onclick = () => $('inPasta').click();
+$('inZip').onchange = (e) => { const f = e.target.files[0]; if (f) enviarArquivos([{ file: f, path: f.name }]); e.target.value = ''; };
+$('inPasta').onchange = (e) => { enviarArquivos([...e.target.files].map((f) => ({ file: f, path: f.webkitRelativePath || f.name }))); e.target.value = ''; };
+$('btnLocal').onclick = async () => {
+  const r = await fetch('/api/usar-local', { method: 'POST' });
+  const j = await r.json();
+  if (!j.ok) return mostrarErroInicial(j.erro);
+  iniciar(j.origem);
+};
+
+function enviarArquivos(lista) {
+  $('erroInicial').classList.add('oculto');
+  if (lista.length === 0) return mostrarErroInicial('Nenhum arquivo recebido. Arraste a pasta base_candidato ou o .zip.');
+  const fd = new FormData();
+  for (const { file, path } of lista) { fd.append('caminho', path); fd.append('arquivos', file, file.name); }
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', '/api/enviar');
+  xhr.upload.onprogress = (e) => {
+    if (e.lengthComputable) $('avisoEnvio').textContent = `Enviando ${fmt(lista.length)} arquivo(s) para o Fynx: ${Math.round(100 * e.loaded / e.total)}%`;
+  };
+  xhr.onload = () => {
+    let j = {};
+    try { j = JSON.parse(xhr.responseText); } catch (_) {}
+    $('avisoEnvio').textContent = 'Os arquivos ficam só neste computador. A chave de API, se houver, nunca chega ao navegador.';
+    if (!j.ok) return mostrarErroInicial(j.erro || 'Não foi possível receber os arquivos.');
+    iniciar(j.origem);
+  };
+  xhr.onerror = () => mostrarErroInicial('A tela perdeu a conexão com o Fynx. Confira se o comando ainda está rodando no terminal.');
+  xhr.send(fd);
+}
+
+// ---------- execução ----------
+function iniciar(origem) {
+  $('telaInicial').classList.add('oculto');
+  $('telaPainel').classList.remove('oculto');
+  window.scrollTo(0, 0);
+  const limite = estado.llm ? limiteEscolhido : '0';
+  const txtLimite = limite === '0' ? 'sem o raciocínio do LLM' : (limite === 'todos' ? 'com raciocínio em todos os difíceis' : `com raciocínio em ${limite} pedidos difíceis`);
+  $('origem').textContent = `Base: ${origem}. Execução ${txtLimite}.`;
+  $('tituloPainel').textContent = 'Atendendo os pedidos';
+  resetarPainel();
+  $('btnNova').disabled = true;
+  travarLimite(true);
+  fonte = new EventSource('/api/executar?limite=' + encodeURIComponent(limite));
+  fonte.addEventListener('etapa', (e) => etapa(JSON.parse(e.data)));
+  fonte.addEventListener('leitura', (e) => leitura(JSON.parse(e.data)));
+  fonte.addEventListener('triagem', (e) => triagem(JSON.parse(e.data)));
+  fonte.addEventListener('rapido', (e) => rapido(JSON.parse(e.data)));
+  fonte.addEventListener('raciocinio', (e) => raciocinio(JSON.parse(e.data)));
+  fonte.addEventListener('fim', (e) => { fonte.close(); fim(JSON.parse(e.data)); });
+  fonte.addEventListener('erro', (e) => { fonte.close(); falhaExecucao(JSON.parse(e.data).mensagem); });
+  fonte.onerror = () => { if (fonte.readyState !== EventSource.CLOSED) { fonte.close(); falhaExecucao('A conexão com o Fynx caiu. Confira o terminal e tente de novo.'); } };
+}
+
+const TEXTOS_ETAPA = ['Comprovantes, cadastro e pedidos', 'O agente avalia cada pedido', 'Casos inequívocos, sem LLM', 'O LLM conduz as ferramentas', 'Comparação com o gabarito'];
+function resetarPainel() {
+  contagem = { enviar: 0, pedir_informacao: 0, escalar: 0 };
+  ['qEnviar', 'qPedir', 'qEscalar'].forEach((id) => { $(id).textContent = '0'; $(id).dataset.v = 0; });
+  atualizarDistribuicao();
+  document.querySelectorAll('.etapa').forEach((el, i) => { el.classList.remove('ativa', 'feita'); el.removeAttribute('aria-current'); el.querySelector('p').textContent = TEXTOS_ETAPA[i]; });
+  $('feed').innerHTML = '<p class="vazio" id="feedVazio">Os rastros aparecem aqui assim que o agente começar.</p>';
+  ['resultado', 'triagem', 'blocoDados', 'blocoPedidos', 'progresso'].forEach((id) => $(id).classList.add('oculto'));
+  document.querySelectorAll('#telaPainel .erro').forEach((e) => e.remove());
+}
+
+function falhaExecucao(msg) {
+  $('btnNova').disabled = false;
+  travarLimite(!estado.llm);
+  const p = document.createElement('p');
+  p.className = 'erro';
+  p.style.maxWidth = 'none';
+  p.textContent = msg;
+  $('etapas').after(p);
+}
+
+const pEtapa = (n) => document.querySelector(`.etapa[data-n="${n}"] p`);
+
+function etapa({ n, total, llm }) {
+  document.querySelectorAll('.etapa').forEach((el) => {
+    const k = Number(el.dataset.n);
+    el.classList.toggle('feita', k < n);
+    el.classList.toggle('ativa', k === n);
+    if (k === n) el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current');
+  });
+  if (n === 4) {
+    if (!llm) {
+      pEtapa(4).textContent = estado.llm ? 'LLM não acionado nesta execução' : 'Sem chave de API: difíceis com esforço rápido';
+      $('feedVazio').textContent = estado.llm ? 'Nesta execução o LLM não foi acionado.' : 'Sem chave de API, o raciocínio fica indisponível e os casos difíceis usam o esforço rápido.';
+    } else {
+      pEtapa(4).textContent = `0 de ${fmt(total)} pedidos difíceis`;
+      $('progresso').classList.remove('oculto');
+      $('txtProgresso').textContent = `0 de ${fmt(total)} pedidos com raciocínio`;
+    }
+  }
+}
+
+function leitura(d) {
+  pEtapa(1).textContent = `${fmt(d.registros)} registros e ${fmt(d.pedidos)} pedidos`;
+  $('blocoDados').classList.remove('oculto');
+  const canais = Object.entries(d.canais).map(([k, v]) => `${fmt(v)} ${(CANAIS[k] || k).toLowerCase()}`).join(', ');
+  $('dados').innerHTML = `
+    <div class="dado"><b>${fmt(d.registros)}</b><span>registros de comprovante lidos em XML, TXT e Excel</span></div>
+    <div class="dado"><b>${fmt(d.pagamentos)}</b><span>pagamentos únicos, com as vias agrupadas por protocolo</span></div>
+    <div class="dado"><b>${fmt(d.pedidos)}</b><span>pedidos: ${esc(canais)}</span></div>
+    <div class="dado"><b>${fmt(d.tiposDefeito)}</b><span>tipos de defeito encontrados e tratados</span></div>`;
+  $('defeitos').innerHTML = d.defeitos.map((x) => `<li><span>${esc(x.nome)}</span><b>${fmt(x.qtd)}</b></li>`).join('');
+}
+
+function triagem(d) {
+  pEtapa(2).textContent = `${fmt(d.claros)} inequívocos, ${fmt(d.dificeis)} difíceis`;
+  $('triagem').classList.remove('oculto');
+  $('barraClaro').style.flexGrow = d.claros;
+  $('barraDificil').style.flexGrow = d.dificeis;
+  $('nClaros').textContent = fmt(d.claros);
+  $('nDificeis').textContent = fmt(d.dificeis);
+  const dificeis = Object.entries(d.motivos).filter(([m]) => !['fornecedor com nome exato', 'folha de pagamento'].includes(m)).sort((a, b) => b[1] - a[1]);
+  $('motivos').innerHTML = dificeis.map(([m, v]) => `<li>${fmt(v)} ${esc(m)}</li>`).join('');
+}
+
+function rapido(d) {
+  pEtapa(3).textContent = `${fmt(d.atendidos)} pedidos decididos em segundos`;
+  for (const k of Object.keys(contagem)) contagem[k] += d.acoes[k] || 0;
+  atualizarBandejas();
+}
+
+function atualizarBandejas() {
+  animarNumero($('qEnviar'), contagem.enviar);
+  animarNumero($('qPedir'), contagem.pedir_informacao);
+  animarNumero($('qEscalar'), contagem.escalar);
+  atualizarDistribuicao();
+}
+function atualizarDistribuicao() {
+  $('dEnviar').style.flexGrow = contagem.enviar;
+  $('dPedir').style.flexGrow = contagem.pedir_informacao;
+  $('dEscalar').style.flexGrow = contagem.escalar;
+}
+
+function animarNumero(el, alvo) {
+  const de = Number(el.dataset.v || 0);
+  el.dataset.v = alvo;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || de === alvo) { el.textContent = fmt(alvo); return; }
+  const t0 = performance.now(), dur = 900;
+  const passo = (t) => {
+    const k = Math.min(1, (t - t0) / dur);
+    el.textContent = fmt(Math.round(de + (alvo - de) * (1 - Math.pow(1 - k, 3))));
+    if (k < 1 && Number(el.dataset.v) === alvo) requestAnimationFrame(passo);
+  };
+  requestAnimationFrame(passo);
+}
+
+function raciocinio(d) {
+  const l = d.linha;
+  contagem[l.acao] = (contagem[l.acao] || 0) + 1;
+  atualizarBandejas();
+  $('barraProgresso').style.width = (100 * d.feitos / d.total) + '%';
+  $('txtProgresso').textContent = `${fmt(d.feitos)} de ${fmt(d.total)} pedidos, ${fmt(d.chamadas)} chamadas ao LLM, ${usd(d.custo)}`;
+  pEtapa(4).textContent = `${fmt(d.feitos)} de ${fmt(d.total)} pedidos difíceis`;
+  const vazio = $('feedVazio');
+  if (vazio) vazio.remove();
+  const feed = $('feed');
+  feed.prepend(cartaoRaciocinio(l));
+  while (feed.children.length > 30) feed.lastChild.remove();
+}
+
+function cartaoRaciocinio(l) {
+  const c = document.createElement('article');
+  c.className = 'cartao';
+  const passos = (l.passos || []).map((p, i) => `<li style="animation-delay:${0.15 + i * 0.18}s">${esc(p)}</li>`).join('');
+  const atraso = 0.15 + (l.passos || []).length * 0.18;
+  let guard = '';
+  if (l.vetado) guard = `<p class="guardrail">Guardrail: ${esc(l.motivoVeto)}</p>`;
+  else if (l.ajustes && l.ajustes.length) guard = `<p class="guardrail forma">O guardrail ajustou a resposta: ${esc(l.ajustes.join('; '))}</p>`;
+  c.innerHTML = `
+    <header><b>${esc(l.id)}</b><small>${esc(l.motivo)}</small></header>
+    <p class="pedido">“${esc(l.texto)}”</p>
+    <ol class="trilha">${passos}</ol>
+    <div class="decisao" style="animation-delay:${atraso}s">
+      <span class="chip ${esc(l.acao)}">${esc(ACOES[l.acao] || l.acao)}</span>
+      <span>${esc(resumo(l.justificativa))}</span>
+    </div>${guard}`;
+  c.tabIndex = 0;
+  c.onclick = () => abrirDetalhe(l);
+  c.onkeydown = (e) => { if (e.key === 'Enter') abrirDetalhe(l); };
+  return c;
+}
+
+const resumo = (t) => { t = String(t || ''); return t.length > 150 ? t.slice(0, 147) + '…' : t; };
+
+async function fim(r) {
+  document.querySelectorAll('.etapa').forEach((el) => { el.classList.remove('ativa'); el.classList.add('feita'); el.removeAttribute('aria-current'); });
+  const g = r.gabarito;
+  pEtapa(5).textContent = g ? `${fmt(g.acertos)} de ${fmt(g.total)} corretos` : 'Base sem gabarito';
+  $('tituloPainel').textContent = 'Pedidos atendidos';
+  contagem = { enviar: r.acoes.enviar || 0, pedir_informacao: r.acoes.pedir_informacao || 0, escalar: r.acoes.escalar || 0 };
+  atualizarBandejas();
+  const itens = [];
+  if (g) {
+    itens.push(`<div class="item bom"><b>${fmt(g.acertos)}/${fmt(g.total)}</b><span>iguais ao gabarito</span></div>`);
+    itens.push(`<div class="item bom"><b>${fmt(g.enviosIndevidos)}</b><span>envios indevidos</span></div>`);
+    itens.push(`<div class="item"><b>${fmt(g.protocoloOK)}/${fmt(g.protocoloTot)}</b><span>protocolos corretos</span></div>`);
+  }
+  itens.push(`<div class="item"><b>${fmt(r.pedidos)}</b><span>pedidos em ${fmt(Math.round(r.segundos))} s</span></div>`);
+  itens.push(`<div class="item"><b>${r.llm ? usd(r.llm.custo) : 'US$ 0'}</b><span>${r.llm ? fmt(r.llm.chamadas) + ' chamadas ao LLM' : 'LLM não acionado'}</span></div>`);
+  itens.push(`<a class="pilula azul" href="/api/predicoes.csv" download>Baixar predicoes.csv</a>`);
+  $('resultado').innerHTML = itens.join('');
+  $('resultado').classList.remove('oculto');
+  $('btnNova').disabled = false;
+  travarLimite(!estado.llm);
+  const resp = await fetch('/api/pedidos');
+  linhas = await resp.json();
+  $('blocoPedidos').classList.remove('oculto');
+  filtrar();
+}
+
+// ---------- tabela ----------
+['busca', 'fAcao', 'fEsforco'].forEach((id) => $(id).addEventListener('input', filtrar));
+
+function filtrar() {
+  const q = $('busca').value.trim().toLowerCase();
+  const fa = $('fAcao').value, fe = $('fEsforco').value;
+  const achadas = linhas.filter((l) => {
+    if (fa && l.acao !== fa) return false;
+    if (fe === 'raciocinio' && l.esforco !== 'raciocinio') return false;
+    if (fe === 'rapido' && l.esforco !== 'rapido') return false;
+    if (fe === 'outros' && (l.esforco === 'rapido' || l.esforco === 'raciocinio')) return false;
+    if (!q) return true;
+    return (l.id + ' ' + l.solicitante + ' ' + l.area + ' ' + l.fornecedor + ' ' + l.texto).toLowerCase().includes(q);
+  });
+  const mostrar = achadas.slice(0, 200);
+  $('contaPedidos').textContent = achadas.length > 200 ? `Mostrando 200 de ${fmt(achadas.length)} pedidos. Refine a busca para ver outros.` : `${fmt(achadas.length)} pedidos`;
+  const corpo = $('corpoPedidos');
+  corpo.innerHTML = mostrar.map((l, i) => `
+    <tr tabindex="0" data-i="${i}">
+      <td>${esc(l.id)}</td>
+      <td>${esc(CANAIS[l.canal] || l.canal)}</td>
+      <td>${esc(l.solicitante)}${l.area ? `<br><small>${esc(l.area)}</small>` : ''}</td>
+      <td class="texto"><div>${esc(l.texto)}</div></td>
+      <td><span class="chip ${esc(l.acao)}">${esc(ACOES[l.acao] || l.acao)}</span></td>
+      <td class="esf">${esc(ESFORCOS[l.esforco] || l.esforco)}</td>
+    </tr>`).join('');
+  corpo.querySelectorAll('tr').forEach((tr) => {
+    const l = mostrar[Number(tr.dataset.i)];
+    tr.onclick = () => abrirDetalhe(l);
+    tr.onkeydown = (e) => { if (e.key === 'Enter') abrirDetalhe(l); };
+  });
+}
+
+// ---------- detalhe ----------
+let ultimoFoco = null;
+const linhaLista = (rotulo, valor) => valor ? `<div><dt>${esc(rotulo)}</dt><dd>${valor}</dd></div>` : '';
+
+function reciboHTML(c) {
+  const linha = (r, v) => v ? `<div><dt>${esc(r)}</dt><dd>${esc(v)}</dd></div>` : '';
+  const valor = c.valor ? (String(c.valor).startsWith('R$') ? c.valor : 'R$ ' + c.valor) : 'valor não informado';
+  return `<h3>Comprovante que seria anexado</h3>
+    <div class="recibo">
+      <div class="topo-recibo"><div><small>Pagamento ${esc(c.forma || '')}</small><b>${esc(valor)}</b></div><span class="selo">Dados bancários mascarados</span></div>
+      <dl>
+        ${linha('Protocolo', c.protocolo)}
+        ${linha('Favorecido', c.favorecido)}
+        ${linha('CNPJ', c.cnpj)}
+        ${linha('Data', c.data)}
+        ${linha('Destino', c.destino)}
+        ${linha('Centro de custo', c.centroCusto + (c.area ? ' (' + c.area + ')' : ''))}
+        ${linha('Via', c.via > 1 ? c.via + 'ª via (a mais recente)' : '1ª via')}
+      </dl>
+      <div class="rodape-recibo">Arquivo de origem: ${esc(c.arquivo)}. Conta só com os 4 últimos dígitos e código de barras omitido (regra 4).</div>
+    </div>`;
+}
+
+function abrirDetalhe(l) {
+  ultimoFoco = document.activeElement;
+  let como;
+  if (l.passos && l.passos.length) {
+    como = `<h3>Como o agente chegou lá</h3>
+      <p class="explica">Raciocínio do LLM: ele escolheu as ferramentas e a ordem. O guardrail conferiu o resultado.</p>
+      <ol class="trilha">${l.passos.map((p, i) => `<li>${esc(p)}${l.saidas && l.saidas[i] ? `<div class="saida">${esc(l.saidas[i])}</div>` : ''}</li>`).join('')}</ol>
+      ${l.acaoDoLLM && l.acaoDoLLM !== l.acao ? `<p class="guardrail">O LLM propôs “${esc(ACOES[l.acaoDoLLM] || l.acaoDoLLM)}”; o guardrail mudou para “${esc(ACOES[l.acao])}”.</p>` : ''}
+      ${l.vetado ? `<p class="guardrail">Guardrail: ${esc(l.motivoVeto)}</p>` : ''}
+      ${l.ajustes && l.ajustes.length ? `<p class="guardrail forma">Ajustes de forma feitos pelo guardrail: ${esc(l.ajustes.join('; '))}</p>` : ''}`;
+  } else {
+    como = `<h3>Como o agente chegou lá</h3>
+      <p class="explica">${esc(ESFORCOS[l.esforco] || l.esforco)}: as mesmas ferramentas do raciocínio, numa ordem fixa e sem LLM.</p>
+      <dl class="lista">
+        ${linhaLista('Quem pediu', esc(l.solicitante || 'não identificado') + (l.area ? ` (${esc(l.area)}, pelo cadastro)` : ''))}
+        ${linhaLista('Fornecedor entendido', esc(l.fornecedor || '—') + (l.comoAchou ? ` (${esc(COMO[l.comoAchou] || l.comoAchou)})` : ''))}
+        ${linhaLista('Regra que decidiu', esc(REGRAS[l.regra] || l.regra || '—'))}
+      </dl>`;
+  }
+  const gab = l.gabarito ? `${esc(ACOES[l.gabarito] || l.gabarito)} ${l.gabarito === l.acao ? '(igual à decisão)' : '(diferente da decisão)'}` : '';
+  $('detConteudo').innerHTML = `
+    <h2 id="detTitulo">${esc(l.id)}</h2>
+    <p class="origem-det">${esc(CANAIS[l.canal] || l.canal)}, de ${esc(l.solicitante || 'solicitante não identificado')}</p>
+    <p class="citacao">“${esc(l.texto)}”</p>
+    <h3>Decisão</h3>
+    <dl class="lista">
+      ${linhaLista('Ação', `<span class="chip ${esc(l.acao)}">${esc(ACOES[l.acao] || l.acao)}</span>`)}
+      ${linhaLista('Motivo', esc(l.justificativa))}
+      ${linhaLista('Protocolo', esc(l.protocolo))}
+      ${linhaLista('Arquivo', esc(l.arquivo))}
+      ${linhaLista('Esforço', esc(ESFORCOS[l.esforco] || l.esforco) + (l.motivo ? ': ' + esc(l.motivo) : ''))}
+      ${linhaLista('Gabarito', gab)}
+    </dl>
+    ${l.comprovante ? reciboHTML(l.comprovante) : ''}
+    ${como}
+    <h3>Rascunho da resposta</h3>
+    <div class="mensagem">${esc(l.resposta)}</div>`;
+  $('veu').classList.add('aberto');
+  $('btnFechar').focus();
+}
+function fecharDetalhe() { if (!$('veu').classList.contains('aberto')) return; $('veu').classList.remove('aberto'); if (ultimoFoco) ultimoFoco.focus(); }
+$('btnFechar').onclick = fecharDetalhe;
+$('veu').onclick = (e) => { if (e.target === $('veu')) fecharDetalhe(); };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharDetalhe(); });
+
+$('btnNova').onclick = () => {
+  if (fonte) fonte.close();
+  $('telaPainel').classList.add('oculto');
+  $('telaInicial').classList.remove('oculto');
+  travarLimite(!estado.llm);
+};
+
+carregarEstado();
+</script>
+</body>
+</html>

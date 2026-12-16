@@ -110,6 +110,24 @@ go run ./cmd/agente
 No Windows (PowerShell): `$env:ANTHROPIC_API_KEY="..."; go run ./cmd/agente`. A chave nunca vai para o código
 nem para o repositório.
 
+### Prévia em tela (extra)
+
+A tela é um extra, além do que o case pede: os entregáveis são os do terminal, como acima, e o resultado
+oficial é o `predicoes.csv` gerado por ele. Para ver o mesmo agente de forma visual, a prévia roda só no
+próprio computador:
+
+```bash
+go run ./cmd/painel        # abre http://localhost:8080 no navegador
+```
+
+Arraste a pasta `base_candidato` (ou o `.zip`) para a tela, ou use a base de `data/base_candidato`. A tela
+mostra as etapas, a triagem, o raciocínio do LLM pedido a pedido (ferramentas chamadas e decisão), a
+conferência no gabarito e o detalhe de cada pedido, com a prévia do comprovante já mascarado nos envios.
+No topo, escolha em quantos pedidos difíceis o LLM raciocina nessa execução (12, 40, todos ou nenhum).
+
+A tela é só uma forma visual de rodar o mesmo agente do terminal: o resultado do `predicoes.csv` que ela gera é o
+mesmo do terminal. A chave de API não aparece na página.
+
 ### Arquivos gerados em `results/`
 
 | Arquivo | Conteúdo |
@@ -150,6 +168,7 @@ o agente só aciona o LLM quando há algo para interpretar. Detalhes em [`docs/a
 
 ```
 cmd/agente/                 ponto de entrada (lê, decide, avalia, grava results/)
+cmd/painel/                 prévia em tela (extra): arrastar a base e ver o agente decidir
 internal/tratamento/        leitura e limpeza dos dados de entrada
   xlsx/                     leitor de .xlsx com a biblioteca padrão (zip + XML)
   comprovantes/             leitores XML (v1/v2), TXT (3 layouts) e Excel + registro de defeitos
@@ -180,6 +199,6 @@ docs/                       arquitetura, qualidade de dados, uso de IA e custo
 - Envio real de e-mail/Slack e anexo do PDF do comprovante: o agente gera a decisão e o rascunho da resposta.
 - Integração com Drive, Slack e caixa de e-mail em tempo real (a entrada é a exportação da base).
 - Fila de atendimento humano para os escalonamentos (o agente só marca e justifica).
-- Interface para o time financeiro revisar e aprovar as respostas.
+- Interface para o time financeiro revisar e aprovar as respostas (a prévia em tela só demonstra o agente).
 - Pagamentos de favorecidos fora do cadastro de fornecedores ou sem protocolo: ficam sinalizados no
   relatório de qualidade, mas não são enviados (não há como confirmar permissão/identificar o documento).

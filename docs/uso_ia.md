@@ -6,6 +6,7 @@
 |---|---|
 | **Claude (Opus 5.5), no app do Claude** | Leitura do enunciado, exploração da base, desenho da arquitetura, geração de código Go, testes e rascunho da documentação |
 | **Claude Haiku 5.5 dentro do Fynx** | É o esforço de raciocínio do agente: conduziu os 811 pedidos difíceis chamando as ferramentas do projeto; o guardrail bloqueia envios sem permissão. Também foi usado para validar a leitura do texto feita pelo esforço rápido (`-llm-amostra`) |
+| **Gemini** | Geração da imagem do logo do Fynx usado na prévia em tela |
 
 ## Como conduzi a IA
 
@@ -38,6 +39,8 @@ Pedidos feitos durante o desenvolvimento, com pequenos ajustes de redação:
 - "O LLM deve participar das decisões onde agrega, não só como acessório." (levou ao esforço adaptativo:
   raciocínio do LLM nos casos difíceis, esforço rápido nos inequívocos)
 - "Faça a revisão final." (encontrou as 7 respostas vazias)
+- "Construa pelo menos uma tela de demonstração onde, ao arrastar os arquivos do desafio, chamamos o agente."
+  (levou à prévia em tela, `cmd/painel`)
 
 ## O que aceitei, ajustei ou rejeitei
 
@@ -58,6 +61,7 @@ Pedidos feitos durante o desenvolvimento, com pequenos ajustes de redação:
 | Raciocínio com 197/200: 3 pedidos com nome digitado errado ("Pama" → "Pampa") viraram "pedir informação" | 🔁 Investigado e corrigido | Rodei o raciocínio só nesses 3 (`-agente-ids`) com o rastro completo. A ferramenta achava o fornecedor certo e um único pagamento, mas o LLM tratava o erro de digitação como ambiguidade, e de forma inconsistente: na reexecução, 2 dos 3 mudaram de decisão. Em vez de decorar os casos, esclareci a regra ("erro de digitação não é ambiguidade") nas instruções e na resposta da ferramenta. Resultado: 200/200 |
 | 1ª versão: decisão só por código em todos os pedidos (o LLM não entrava no `predicoes.csv`) | 🔁 Evoluído para agente com esforço adaptativo | Cada pedido passou a receber o esforço de que precisa. Nos inequívocos (90%), o agente resolve direto com as ferramentas: milissegundos, custo zero e sempre a mesma decisão. Nos difíceis (10%), o LLM interpreta o texto (erro de digitação, apelido, fornecedor não encontrado) e conduz as ferramentas. Assim o LLM entra só onde agrega: US$ 0,86 para os 8.000 pedidos, contra US$ 9,22 com raciocínio em todos. Antes de adotar, comparei pedido a pedido com o esforço rápido: 100% de concordância nas ações dos 788 casos difíceis |
 | Revisão final: 7 respostas vazias no `predicoes.csv` (o LLM decidiu, mas não escreveu a resposta) | 🔁 Corrigido | Encontrado na auditoria linha a linha antes do envio. O guardrail passou a preencher resposta vazia com a resposta padrão do código, e as 7 linhas foram corrigidas com exatamente essa resposta. Na mesma revisão, o guardrail passou a proteger também as perguntas (pedir informação não pode citar valores nem protocolos) e removi um caminho de código que tinha ficado sem uso |
+| Prévia em tela para a demonstração (`cmd/painel`) | ✅ Aceito como extra | Usa o mesmo código do terminal. Validei na minha máquina: sem o LLM, o `predicoes.csv` da tela é idêntico ao do terminal; com o LLM em 12 pedidos difíceis, as decisões dos 7.800 pedidos são as mesmas e só muda o texto escrito pelo LLM. A chave fica só no programa local. O comprovante aparece mascarado e só nos envios |
 | Discussão "criamos um agente de IA ou uma automação?" | ✅ Aceito: LLM conduzindo as ferramentas, com guardrail | Na revisão crítica, concluí que decidir só por código seria uma automação com um componente de IA. Com o LLM conduzindo as ferramentas, o Fynx passou a entender pedidos que regras fixas não cobrem, sem abrir mão da segurança: o código tem a palavra final na permissão, e o raciocínio teve 0 envios indevidos nos 200 pedidos do gabarito |
 | Justificativa "não encontrado no cadastro nem nos comprovantes" | 🔁 Corrigido na revisão crítica | O código só verifica o cadastro de fornecedores; a frase afirmava mais do que foi checado |
 | Usar a área escrita na assinatura do e-mail | ❌ Rejeitado | 331 e-mails têm área diferente do cadastro; a permissão vem só do cadastro |
